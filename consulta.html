@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Consulta de Pagos</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="sqljs/sql-wasm.js"></script>
+</head>
+<body>
+  <nav>
+    <ul>
+      <li><a href="index.html">🏠 Inicio</a></li>
+      <li><a href="calendario.html">📅 Calendario</a></li>
+      <li><a href="consulta.html">📋 Consulta</a></li>
+    </ul>
+  </nav>
+
+  <center><h1>🧑‍🤝‍🧑Consulta de Inquilinos</h1></center>
+
+  <!-- Formulario principal -->
+  <form id="frm">
+    DPI: <input type="text" id="dpi" required><br>
+    Número de Casa: <input type="number" id="casa" required><br>
+    Primer Nombre: <input type="text" id="nombre" required><br>
+    Primer Apellido: <input type="text" id="apellido" required><br>
+    Fecha de Nacimiento: <input type="date" id="fecha" required><br>
+    <button type="submit">Consultar Estado Actual</button>
+  </form>
+
+  <div id="resultado"></div>
+
+  <h2>📜 Historial de Pagos</h2>
+  <form id="historialFrm">
+    Desde: <input type="date" id="desde" required>
+    Hasta: <input type="date" id="hasta" required>
+    <button type="submit">Consultar Historial</button>
+  </form>
+  <div id="historial"></div>
+
+  <script>
+    initSqlJs({ locateFile: f => `sqljs/${f}` }).then(SQL => {
+      // === CONSULTA DE ESTADO ACTUAL ===
+      document.getElementById("frm").onsubmit = e => {
+        e.preventDefault();
+        fetch("residencial.db").then(r => r.arrayBuffer()).then(buf => {
+          const db = new SQL.Database(new Uint8Array(buf));
+
+          // Capturar datos del formulario
+          const dpi = document.getElementById("dpi").value.trim();
+          const casa = document.getElementById("casa").value.trim();
+          const nombre = document.getElementById("nombre").value.trim();
+          const apellido = document.getElementById("apellido").value.trim();
+          const fechaNac = document.getElementById("fecha").value.trim();
+
+          // 1. Validar que el inquilino exista
+          const valInq = db.exec(`
+            SELECT * FROM Inquilino 
+            WHERE DPI='${dpi}' 
+              AND numero_casa=${casa}
+              AND lower(primer_nombre)=lower('${nombre}')
+              AND lower(primer_apellido)=lower('${apellido}')
+              AND fecha_nacimiento='${fechaNac}'
+          `);
+
+          if (valInq.length === 0) {
+            document.getElementById("resultado").innerText = "⚠️ Datos incorrectos, inquilino no encontrado.";
+            return;
+          }
+
+          // 2. Revisar pagos del mes actual
+          const fecha = new Date();
+          const anio = fecha.getFullYear();
+          const mes = fecha.getMonth() + 1;
+
+          const res = db.exec(`
+            SELECT * FROM PagoDeCuotas 
+            WHERE numero_casa=${casa} AND anio=${anio} AND mes=${mes}
+          `);
+
+          if (res.length > 0) {
+            document.getElementById("resultado").innerText = "✅ Cuota de mantenimiento al día";
+          } else {
+            document.getElementById("resultado").innerText = "⚠️ Cuota de mantenimiento pendiente";
+          }
+        });
+      };
+
+      // === CONSULTA DE HISTORIAL DE PAGOS ===
+      document.getElementById("historialFrm").onsubmit = e => {
+        e.preventDefault();
+        fetch("residencial.db").then(r => r.arrayBuffer()).then(buf => {
+          const db = new SQL.Database(new Uint8Array(buf));
+          const casa = document.getElementById("casa").value.trim();
+          const desde = document.getElementById("desde").value;
+          const hasta = document.getElementById("hasta").value;
+
+          // Convertir a objetos Date
+          const dDesde = new Date(desde);
+          const dHasta = new Date(hasta);
+
+          const pagos = db.exec(`
+            SELECT anio, mes, fecha_pago 
+            FROM PagoDeCuotas 
+            WHERE numero_casa=${casa}
+            ORDER BY anio, mes
+          `);
+
+          let html = "<ul>";
+          if (pagos.length > 0) {
+            pagos[0].values.forEach(p => {
+              const pagoFecha = new Date(`${p[0]}-${p[1]}-01`);
+              if (pagoFecha >= dDesde && pagoFecha <= dHasta) {
+                html += `<li>Pago realizado: ${p[0]}-${p[1]} (Fecha: ${p[2]})</li>`;
+              }
+            });
+          } else {
+            html += "<li>No hay pagos registrados</li>";
+          }
+          html += "</ul>";
+          document.getElementById("historial").innerHTML = html;
+        });
+      };
+    });
+  </script>
+
+  <footer>
+    Datos de prueba:<br>
+    Inq. DPI:102030 | Casa:100 | Nombre: Mariana Valladares | Nac: 2000-01-01 → ✅ Al día<br>
+    Inq. DPI:405060 | Casa:200 | Nombre: Miguel Menchu | Nac: 1999-01-01 → ⚠️ Pendiente
+  </footer>
+</body>
+</html>

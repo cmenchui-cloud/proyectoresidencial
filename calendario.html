@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Calendario de Actividades</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="sqljs/sql-wasm.js"></script>
+</head>
+<body>
+  <nav>
+    <ul>
+      <li><a href="index.html">🏠 Inicio</a></li>
+      <li><a href="calendario.html">📅 Calendario</a></li>
+      <li><a href="consulta.html">📋 Consulta</a></li>
+    </ul>
+  </nav>
+
+  <h1>📅 Calendario de Actividades</h1>
+
+  <label>Mes: <input type="number" id="mes" min="1" max="12" value="9"></label>
+  <label>Año: <input type="number" id="anio" value="2025"></label>
+  <button onclick="cargar()">Consultar</button>
+
+  <div id="calendario" class="calendar"></div>
+
+
+  <div id="modal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="cerrarModal()">&times;</span>
+      <h3 id="modal-titulo"></h3>
+      <p id="modal-descripcion"></p>
+    </div>
+  </div>
+
+  <script>
+    let SQL;
+    initSqlJs({ locateFile: f => `sqljs/${f}` }).then(SQLLib => {
+      SQL = SQLLib;
+      cargar();
+    });
+
+    function cargar() {
+      fetch("residencial.db").then(r => r.arrayBuffer()).then(buf => {
+        const db = new SQL.Database(new Uint8Array(buf));
+        const mesInput = document.getElementById("mes").value.padStart(2,"0");
+        const anioInput = document.getElementById("anio").value;
+
+        const query = `
+          SELECT fecha, titulo, descripcion 
+          FROM Calendario 
+          WHERE fecha LIKE '${anioInput}-${mesInput}%' 
+          OR fecha LIKE '${anioInput}-${parseInt(mesInput)}-%'
+          ORDER BY fecha ASC
+        `;
+        
+        const res = db.exec(query);
+
+
+        let actividades = {};
+        if (res.length > 0) {
+          res[0].values.forEach(e => {
+            let fecha = e[0];
+            let dia = parseInt(fecha.split("-")[2]); 
+            if (!actividades[dia]) actividades[dia] = [];
+            actividades[dia].push({titulo: e[1], descripcion: e[2]});
+          });
+        }
+
+        dibujarCalendario(anioInput, mesInput, actividades);
+      });
+    }
+
+    function dibujarCalendario(anio, mes, actividades) {
+      const contenedor = document.getElementById("calendario");
+      contenedor.innerHTML = "";
+
+      const primerDia = new Date(anio, mes - 1, 1).getDay(); 
+      const diasMes = new Date(anio, mes, 0).getDate();
+
+
+      const diasSemana = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+      diasSemana.forEach(d => {
+        const div = document.createElement("div");
+        div.className = "day-name";
+        div.innerHTML = `<b>${d}</b>`;
+        contenedor.appendChild(div);
+      });
+
+
+      for (let i = 0; i < primerDia; i++) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        contenedor.appendChild(empty);
+      }
+
+
+      for (let dia = 1; dia <= diasMes; dia++) {
+        const div = document.createElement("div");
+        div.className = "day";
+        div.innerHTML = `<b>${dia}</b>`;
+
+        if (actividades[dia]) {
+          actividades[dia].forEach(ev => {
+            const span = document.createElement("div");
+            span.className = "event";
+            span.textContent = ev.titulo;
+            span.onclick = () => mostrarModal(ev.titulo, ev.descripcion);
+            div.appendChild(span);
+          });
+        }
+
+        contenedor.appendChild(div);
+      }
+    }
+
+    function mostrarModal(titulo, descripcion) {
+      document.getElementById("modal-titulo").innerText = titulo;
+      document.getElementById("modal-descripcion").innerText = descripcion;
+      document.getElementById("modal").style.display = "flex";
+    }
+
+    function cerrarModal() {
+      document.getElementById("modal").style.display = "none";
+    }
+  </script>
+</body>
+<footer>
+    Solo el mes de Septiembre y Octubre tiene actividades Ing. 
+  </footer>
+
+</html>

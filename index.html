@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Residencial Alamedas de Santa Ana</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="sqljs/sql-wasm.js"></script>
+</head>
+<body>
+   <nav>
+    <ul>
+      <li><a href="index.html">🏠 Inicio</a></li>
+      <li><a href="calendario.html">📅 Calendario</a></li>
+      <li><a href="consulta.html">📋 Consulta</a></li>
+    </ul>
+  </nav>
+
+   <center><h1>Residencial Alamedas de Santa Ana</h1></center>
+  </header>
+
+  <section class="info">
+    <p><b>Integrante:</b> Carlos Miguel Menchú Ixtetelá</p>
+    <p><b>Carnet:</b> 0900-18-15210</p>
+    <p><b>Ubicación:</b> Aldea Santa Ana, Sacatepequez </p>
+    <p>Bienvenidos al portal del residencial. Aquí encontrarás <b>noticias</b>, <b>actividades</b> y el estado de tus <b>cuotas</b>.</p>
+  </section>
+
+  <h2>📰 Noticias Recientes</h2>
+  <div id="noticias"></div>
+<h2>🎥 Videos de la Residencial</h2>
+<center><iframe width="560" height="315" 
+src="https://www.youtube.com/embed/KPlMV7eTjFM?si=OjVl3m6jn21SmY6v" 
+title="Conoce Residencial Santa Ana" 
+frameborder="0" 
+allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+referrerpolicy="strict-origin-when-cross-origin" 
+allowfullscreen></iframe></center>
+
+<center><h2>📸 Fotos de la actividad del día del niño</h2></center>
+ <h1>Más de 25 niños, niñas y adolescentes celebraron el Día del niño</h1>
+  <center><img 
+    src="ninos.jpeg" 
+    alt="Niños celebrando el Día de la Niñez" 
+    class="imagen-noticia"
+    width="600"
+  ></center>
+  <p class="caption">
+    Niños y niñas participando en juegos y actividades recreativas durante la conmemoración del Día de la Niñez.
+  </p>
+  <footer>
+    &copy; 2025 Residencial Alamedas de Santa Ana
+  </footer>
+
+  <script>
+    initSqlJs({ locateFile: file => `sqljs/${file}` }).then(SQL => {
+      fetch("residencial.db")
+        .then(res => res.arrayBuffer())
+        .then(buf => {
+          const db = new SQL.Database(new Uint8Array(buf));
+          const res = db.exec("SELECT fecha, noticia FROM Noticias ORDER BY fecha DESC LIMIT 3");
+          let html = "<ul>";
+          res[0].values.forEach(n => {
+            html += `<li><b>${n[0]}</b><br>${n[1]}</li>`;
+          });
+          html += "</ul>";
+          document.getElementById("noticias").innerHTML = html;
+        });
+    });
+  </script>
+
+    
+</body>
+</html>
